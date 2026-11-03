@@ -7,7 +7,7 @@ Migrate mode: for each item in the config it snapshots the item, checks the guar
 System.TeamProject / AreaPath / IterationPath, verifies the result and logs it.
 Rollback mode: restores project, area and iteration from the snapshot.
 Dry run is the default. Nothing is written to Azure DevOps without -Execute.
-Requires the Azure CLI with the azure-devops extension and a signed-in session (az login).
+Requires the Azure CLI (`az rest`) and a signed-in session (`az login`). `az devops invoke` is not used because it failed with an internal CLI error on this machine.
 
 .EXAMPLE
 .\Move-WorkItems.ps1                       # dry run, snapshots only
@@ -60,18 +60,19 @@ function Set-Status($id, [string]$state, [string]$err = '') {
     }
     $status | ConvertTo-Json -Depth 5 | Set-Content $statusPath -Encoding utf8
     $retry = @($status.Keys | Where-Object { $status[$_].mode -eq 'Migrate' -and $status[$_].status -in 'failed', 'not-attempted' })
-    $retry | Set-Content $rerunPath
+    [System.IO.File]::WriteAllLines($rerunPath, [string[]]$retry)
 }
 
 function Invoke-Ado([string]$Method, [int]$Id, [string]$BodyFile) {
-    $azArgs = @('devops', 'invoke', '--area', 'wit', '--resource', 'workItems',
-        '--route-parameters', "id=$Id", '--api-version', '7.1',
-        '--org', $config.organization, '--http-method', $Method, '-o', 'json')
-    if ($Method -eq 'get') { $azArgs += @('--query-parameters', '$expand=all') }
-    else { $azArgs += @('--in-file', $BodyFile, '--media-type', 'application/json-patch+json') }
-    $out = & az @azArgs 2>$null
-    if ($LASTEXITCODE -ne 0) { throw "az devops invoke $Method failed for work item $Id" }
-    $out | ConvertFrom-Json
+    # 499b84ac-... is the Azure DevOps resource ID. az rest handles the auth token.
+    $uri = "$($config.apiBase)/_apis/wit/workitems/$Id"
+    $azArgs = @('rest', '--method', $Method, '--resource', '499b84ac-1321-427f-aa17-267ca6975798', '-o', 'json', '--uri-parameters', 'api-version=7.1')
+    if ($Method -eq 'get') { $azArgs += '$expand=all' }
+    else { $azArgs += @('--headers', 'Content-Type=application/json-patch+json', '--body', "@$BodyFile") }
+    $azArgs += @('--uri', $uri)
+    $out = & az @azArgs 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "az rest $Method failed for work item ${Id}: $($out -join ' ')" }
+    ($out -join "`n") | ConvertFrom-Json
 }
 
 function Set-Location-Fields([int]$Id, [int]$Rev, [string]$Project, [string]$Area, [string]$Iteration) {

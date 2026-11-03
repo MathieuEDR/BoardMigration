@@ -3,7 +3,7 @@
 Moves Azure DevOps work items from `Business Technology Board` to `Brands and Commercial Excellence` using the REST "change project" mechanism. The ID, history, comments and links are kept.
 
 ## Prerequisites
-- Azure CLI with the `azure-devops` extension, signed in with `az login`.
+- Azure CLI, signed in with `az login` (uses `az rest`; no extension needed).
 - Permission to move work items in both projects.
 
 ## Usage

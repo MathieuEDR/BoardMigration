@@ -1,4 +1,5 @@
 {
+  "apiBase": "https://dev.azure.com/edrington",
   "organization": "https://edrington.visualstudio.com",
   "sourceProject": "Business Technology Board",
   "targetProject": "Brands and Commercial Excellence",
