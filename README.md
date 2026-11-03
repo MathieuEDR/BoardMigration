@@ -14,6 +14,12 @@ Moves Azure DevOps work items from `Business Technology Board` to `Brands and Co
 .\Move-WorkItems.ps1 -Mode Rollback -Execute -Ids 84183
 ```
 
+## Batch from a CSV
+
+`Move-FromCsv.ps1 -CsvPath batch.csv [-Mode Rollback] [-Execute] [-StopOnFailure]` runs `Move-WorkItems.ps1` once per id.
+Columns: `id` (required), `targetAreaPath` (optional; falls back to `migration-config.json`). Rollback needs only `id`.
+Dry run by default. A failed item does not stop the loop unless `-StopOnFailure` is set. Per-item results are in `output\status.json` and `output\rerun-ids.txt`.
+
 ## Safety
 - Dry run is the default. Writes need `-Execute`.
 - Each move is guarded by a `/rev` test, so it aborts if someone edits the item in between.

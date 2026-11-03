@@ -21,6 +21,7 @@ param(
     [string]$ConfigPath = (Join-Path $PSScriptRoot 'migration-config.json'),
     [string]$OutputDir = (Join-Path $PSScriptRoot 'output'),
     [int[]]$Ids,
+    [string]$TargetAreaPath,
     [switch]$Execute
 )
 
@@ -96,7 +97,18 @@ function Get-Summary($wi) {
 }
 
 $items = $config.items
-if ($Ids) { $items = $items | Where-Object { $Ids -contains $_.id } }
+if ($TargetAreaPath) {
+    # Items not in the config: the caller (e.g. Move-FromCsv.ps1) supplies the target area for a single id.
+    if ($Ids.Count -ne 1) { throw '-TargetAreaPath requires exactly one id in -Ids.' }
+    $items = @([pscustomobject]@{ id = $Ids[0]; targetAreaPath = $TargetAreaPath })
+}
+elseif ($Ids) {
+    $items = $items | Where-Object { $Ids -contains $_.id }
+    if ($Mode -eq 'Rollback') {
+        # Rollback only needs the snapshot, so ids outside the config are allowed.
+        $items = @($Ids | ForEach-Object { [pscustomobject]@{ id = $_; targetAreaPath = $null } })
+    }
+}
 if (-not $items) { throw 'No matching items.' }
 
 foreach ($item in $items) {
