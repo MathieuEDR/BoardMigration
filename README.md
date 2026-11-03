@@ -16,6 +16,8 @@ Moves Azure DevOps work items from `Business Technology Board` to `Brands and Co
 
 ## Batch from a CSV
 
+`Get-TargetAreaPath.ps1 -CsvPath in.csv -OutPath out.csv` (or `-IterationPath <path>...`) maps source iteration paths to target areas using `area-mapping.json` (offline, read-only). It keeps the input columns (e.g. `id`) and adds `targetAreaPath` and `status` (`mapped`, `do-not-migrate`, `unmapped`, `outside-scope`).
+
 `Move-FromCsv.ps1 -CsvPath batch.csv [-Mode Rollback] [-Execute] [-StopOnFailure]` runs `Move-WorkItems.ps1` once per id.
 Columns: `id` (required), `targetAreaPath` (optional; falls back to `migration-config.json`). Rollback needs only `id`.
 Dry run by default. A failed item does not stop the loop unless `-StopOnFailure` is set. Per-item results are in `output\status.json` and `output\rerun-ids.txt`.

@@ -1,0 +1,27 @@
+{
+  "sourceRoot": "Business Technology Board\\Engaged Consumers\\",
+  "targetAreaRoot": "Brands and Commercial Excellence\\",
+  "note": "Longest matching prefix wins. A rule with a null area means do not migrate. A rule with exact set to true matches only that exact path, not its children. Source paths are relative to sourceRoot, target areas relative to targetAreaRoot.",
+  "rules": [
+    { "source": "GDT Software Engineering", "area": "GDT", "exact": true },
+    { "source": "GDT Software Engineering\\CRM", "area": "GDT\\CRM" },
+    { "source": "GDT Software Engineering\\Commerce", "area": "GDT\\Commerce" },
+    { "source": "GDT Software Engineering\\Commerce\\Digital Content", "area": "GDT\\Digital Content" },
+    { "source": "GDT Software Engineering\\Commerce\\Reserve Bar", "area": "GDT\\Commerce\\Reserve Bar" },
+    { "source": "GDT Software Engineering\\DXP\\All", "area": "GDT\\DXP\\ACSF (DXP)" },
+    { "source": "GDT Software Engineering\\DXP\\Macallan", "area": "GDT\\DXP\\ACE (DXP)" },
+    { "source": "GDT Software Engineering\\Symphony", "area": "GDT\\Symphony" },
+    { "source": "GDT Software Engineering\\DXP\\DXP Pipeline", "area": null },
+    { "source": "GDT Software Engineering\\DXP\\Gain", "area": null },
+    { "source": "GDT Software Engineering\\Retail", "area": null },
+    { "source": "GDT Software Engineering\\HubSpot Consolidation Project", "area": null },
+    { "source": "GDT Software Engineering\\z) Archived", "area": null },
+    { "source": "External Teams\\Consumer and Market Insights", "area": null },
+    { "source": "External Teams\\GDT External - S2\\S2 Development Board", "area": "GDT\\CRM\\Salted Stone (s2)" },
+    { "source": "External Teams\\GDT External - S2\\S2 Email Sends", "area": "GDT\\CRM\\Salted Stone (s2)\\Email Sends (s2)" },
+    { "source": "External Teams\\GDT External - S2\\z) Archived", "area": null },
+    { "source": "External Teams\\GDT External - AKQA", "area": null },
+    { "source": "External Teams\\GDT External - ServiceCloud", "area": null },
+    { "source": "External Teams\\z) Archived Sprints", "area": null }
+  ]
+}
