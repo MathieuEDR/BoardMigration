@@ -41,6 +41,28 @@ function Write-Log($id, $operation, $before, $after, $result, $err = '') {
     Add-Content $logPath ($row -join ',')
 }
 
+$statusPath = Join-Path $OutputDir 'status.json'
+$rerunPath = Join-Path $OutputDir 'rerun-ids.txt'
+$status = [ordered]@{}
+if (Test-Path $statusPath) {
+    (Get-Content $statusPath -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $status[$_.Name] = $_.Value }
+}
+
+# Latest outcome per item, saved after every item so an interrupted run is still recorded.
+# Status values: success, failed, skipped, dry-run, not-attempted.
+function Set-Status($id, [string]$state, [string]$err = '') {
+    $status["$id"] = [ordered]@{
+        status    = $state
+        mode      = $Mode
+        execute   = [bool]$Execute
+        timestamp = (Get-Date).ToUniversalTime().ToString('s') + 'Z'
+        error     = $err
+    }
+    $status | ConvertTo-Json -Depth 5 | Set-Content $statusPath -Encoding utf8
+    $retry = @($status.Keys | Where-Object { $status[$_].mode -eq 'Migrate' -and $status[$_].status -in 'failed', 'not-attempted' })
+    $retry | Set-Content $rerunPath
+}
+
 function Invoke-Ado([string]$Method, [int]$Id, [string]$BodyFile) {
     $azArgs = @('devops', 'invoke', '--area', 'wit', '--resource', 'workItems',
         '--route-parameters', "id=$Id", '--api-version', '7.1',
@@ -86,6 +108,7 @@ foreach ($item in $items) {
         if ($Mode -eq 'Migrate') {
             if ($f.'System.TeamProject' -eq $config.targetProject) {
                 Write-Log $id 'move' (Get-Summary $current) '' 'skipped' 'already in target project'
+                Set-Status $id 'skipped' 'already in target project'
                 Write-Host "[$id] already in target, skipped"; continue
             }
             $iter = $f.'System.IterationPath'
@@ -98,6 +121,7 @@ foreach ($item in $items) {
             Write-Log $id 'snapshot' (Get-Summary $current) '' 'ok'
 
             if (-not $Execute) {
+                Set-Status $id 'dry-run'
                 Write-Host "[$id] DRY RUN: '$($f.'System.Title')' [$($f.'System.State')] -> $($item.targetAreaPath)"
                 continue
             }
@@ -115,12 +139,14 @@ foreach ($item in $items) {
             Write-Log $id 'move' (Get-Summary $current) (Get-Summary $moved) $result ($problems -join ',')
             Write-Host "[$id] moved, verify: $result $($problems -join ',')"
             if ($problems) { throw "verification failed: $($problems -join ',')" }
+            Set-Status $id 'success'
         }
         else {
             if (-not (Test-Path $snapPath)) { throw "no snapshot at $snapPath" }
             $snap = Get-Content $snapPath -Raw | ConvertFrom-Json
             $s = $snap.fields
             if (-not $Execute) {
+                Set-Status $id 'dry-run'
                 Write-Host "[$id] DRY RUN rollback -> $($s.'System.TeamProject') | $($s.'System.AreaPath') | $($s.'System.IterationPath')"
                 continue
             }
@@ -130,13 +156,23 @@ foreach ($item in $items) {
                   $b.'System.AssignedTo'.uniqueName -eq $s.'System.AssignedTo'.uniqueName -and $b.'System.Tags' -eq $s.'System.Tags'
             Write-Log $id 'rollback' (Get-Summary $current) (Get-Summary $back) $(if ($ok) { 'ok' } else { 'verify-failed' })
             Write-Host "[$id] rolled back, verify: $(if ($ok) { 'ok' } else { 'FAILED' })"
+            if (-not $ok) { throw 'rollback verification failed' }
+            Set-Status $id 'success'
         }
     }
     catch {
         Write-Log $id $Mode.ToLower() '' '' 'error' $_.Exception.Message
+        Set-Status $id 'failed' $_.Exception.Message
         Write-Host "[$id] ERROR: $($_.Exception.Message)" -ForegroundColor Red
         Write-Host 'Stopping at first failure.' -ForegroundColor Red
+        $all = @($items)
+        $idx = [array]::IndexOf($all, $item)
+        for ($i = $idx + 1; $i -lt $all.Count; $i++) {
+            Set-Status ([int]$all[$i].id) 'not-attempted' 'run stopped after an earlier failure'
+        }
+        Write-Host "Status: $statusPath. Re-run list: $rerunPath"
         exit 1
     }
 }
+Write-Host "Status: $statusPath. Re-run list: $rerunPath"
 Write-Host "Done. Log: $logPath"

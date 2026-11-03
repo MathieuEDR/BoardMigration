@@ -24,6 +24,8 @@ Moves Azure DevOps work items from `Business Technology Board` to `Brands and Co
 ## Output (`output\`, ignored by git)
 - `snapshots\<id>.json`: full item (fields, relations) before the move, used for rollback.
 - `log.csv`: timestamp, ID, operation, mode, before, after, result, error.
+- `status.json`: latest outcome per item (`success`, `failed`, `skipped`, `dry-run`, `not-attempted`) with mode, timestamp and error. Updated after every item and kept across runs.
+- `rerun-ids.txt`: IDs from Migrate runs that are `failed` or `not-attempted`. Re-run them with `-Execute -Ids <id>[,<id>]`.
 
 ## Config
 Edit `migration-config.json` for the project names, the target iteration (project root) and the item list with each item's target area.
