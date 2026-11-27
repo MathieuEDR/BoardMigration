@@ -95,17 +95,25 @@ function Invoke-Ado([string]$Method, [int]$Id, [string]$BodyFile) {
     $azArgs += @('--uri', $uri)
     # Reads are retried: with several parallel az processes an occasional call returns non-JSON output.
     $attempts = if ($Method -eq 'get') { 3 } else { 1 }
-    for ($try = 1; $try -le $attempts; $try++) {
-        $out = & az @azArgs 2>&1
-        $text = ($out -join "`n")
-        if ($LASTEXITCODE -eq 0) {
-            try { return ($text | ConvertFrom-Json) } catch { $parseError = $_.Exception.Message }
+    # az may print warnings (e.g. the cp1252 encoding warning) on stderr. Only stdout is parsed, stderr is kept for error messages.
+    $env:PYTHONUTF8 = '1'
+    $errFile = New-TemporaryFile
+    try {
+        for ($try = 1; $try -le $attempts; $try++) {
+            $out = & az @azArgs 2>$errFile
+            $exit = $LASTEXITCODE
+            $text = ($out -join "`n")
+            $errText = (Get-Content $errFile -Raw -ErrorAction SilentlyContinue)
+            $parseError = $null
+            if ($exit -eq 0) {
+                try { return ($text | ConvertFrom-Json) } catch { $parseError = $_.Exception.Message }
+            }
+            if ($try -lt $attempts) { Start-Sleep -Seconds (2 * $try); continue }
+            if ($exit -ne 0) { throw "az rest $Method failed for work item ${Id}: $errText $text" }
+            throw "az rest $Method returned unreadable output for work item ${Id}: $parseError. Output: $($text.Substring(0, [Math]::Min(300, $text.Length)))"
         }
-        else { $parseError = $null }
-        if ($try -lt $attempts) { Start-Sleep -Seconds (2 * $try); continue }
-        if ($LASTEXITCODE -ne 0) { throw "az rest $Method failed for work item ${Id}: $text" }
-        throw "az rest $Method returned unreadable output for work item ${Id}: $parseError. Output: $($text.Substring(0, [Math]::Min(300, $text.Length)))"
     }
+    finally { Remove-Item $errFile -Force -ErrorAction SilentlyContinue }
 }
 
 function Set-Location-Fields([int]$Id, [int]$Rev, [string]$Project, [string]$Area, [string]$Iteration, [switch]$ClearAssignee) {
