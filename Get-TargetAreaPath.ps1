@@ -1,15 +1,17 @@
 <#
 .SYNOPSIS
-Maps source iteration paths to target area paths and writes the result as CSV.
+Maps source iteration paths to target area and iteration paths and writes the result as CSV.
 
 .DESCRIPTION
 Input is either -IterationPath (one or more paths) or -CsvPath (a CSV with an `iterationPath` column;
 other columns such as `id` are kept). Rules come from area-mapping.json (longest prefix wins), so
-sprint folders map to their parent area.
-Output columns: the input columns, plus `targetAreaPath` and `status`.
+sprint folders map to their parent area. The target iteration is `Sprint N` of the target project when
+the source is a numbered sprint of a listed team folder with N in the sprint window (62-80); every other
+mapped item goes to the root iteration of the target project.
+Output columns: the input columns, plus `targetAreaPath`, `targetIterationPath`, `status` and `reason`.
 Status: mapped, do-not-migrate, unmapped (inside Engaged Consumers but no rule), outside-scope.
-Rows with status `mapped` can be fed straight to Move-FromCsv.ps1 (columns `id`, `targetAreaPath`).
-Read-only: it makes no calls to Azure DevOps.
+Rows with status `mapped` can be fed straight to Move-FromCsv.ps1 (columns `id`, `targetAreaPath`, `targetIterationPath`, `status`).
+The logic lives in Mapping.ps1 and is shared with Move-WorkItems.ps1. Read-only: it makes no calls to Azure DevOps.
 
 .EXAMPLE
 .\Get-TargetAreaPath.ps1 -IterationPath 'Business Technology Board\Engaged Consumers\GDT Software Engineering\CRM\CRM Sprint 68'
@@ -24,8 +26,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$map = Get-Content $MappingPath -Raw | ConvertFrom-Json
-$rules = $map.rules | Sort-Object { $_.source.Length } -Descending
+. (Join-Path $PSScriptRoot 'Mapping.ps1')
+$map = Import-AreaMapping $MappingPath
 
 if ($CsvPath) {
     $rows = @(Import-Csv $CsvPath)
@@ -37,21 +39,8 @@ elseif ($IterationPath) {
 else { throw 'Provide -IterationPath or -CsvPath.' }
 
 $result = foreach ($row in $rows) {
-    $path = $row.iterationPath.Trim().TrimEnd('\')
-    $area = ''
-    $status = 'outside-scope'
-    if ($path.StartsWith($map.sourceRoot, [StringComparison]::OrdinalIgnoreCase)) {
-        $rel = $path.Substring($map.sourceRoot.Length)
-        $status = 'unmapped'
-        foreach ($rule in $rules) {
-            if ($rel -eq $rule.source -or (-not $rule.exact -and $rel.StartsWith($rule.source + '\', [StringComparison]::OrdinalIgnoreCase))) {
-                if ($rule.area) { $area = $map.targetAreaRoot + $rule.area; $status = 'mapped' }
-                else { $status = 'do-not-migrate' }
-                break
-            }
-        }
-    }
-    $row | Select-Object *, @{ n = 'targetAreaPath'; e = { $area } }, @{ n = 'status'; e = { $status } }
+    $r = Resolve-IterationTarget $map $row.iterationPath
+    $row | Select-Object *, @{ n = 'targetAreaPath'; e = { $r.areaPath } }, @{ n = 'targetIterationPath'; e = { $r.iterationPath } }, @{ n = 'status'; e = { $r.status } }, @{ n = 'reason'; e = { $r.reason } }
 }
 
 if ($OutPath) { $result | Export-Csv $OutPath -NoTypeInformation -Encoding utf8; Write-Host "Wrote $OutPath" }

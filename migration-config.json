@@ -3,14 +3,11 @@
   "organization": "https://edrington.visualstudio.com",
   "sourceProject": "Business Technology Board",
   "targetProject": "Brands and Commercial Excellence",
-  "targetIterationPath": "Brands and Commercial Excellence",
-  "requiredSourceIterationPrefix": "Business Technology Board\\Engaged Consumers\\",
-  "blockedSourceIterationFragments": [ "\\z) Archived" ],
   "items": [
-    { "id": 84183,  "targetAreaPath": "Brands and Commercial Excellence\\GDT\\CRM" },
-    { "id": 91960,  "targetAreaPath": "Brands and Commercial Excellence\\GDT\\CRM" },
-    { "id": 93627,  "targetAreaPath": "Brands and Commercial Excellence\\GDT\\CRM" },
-    { "id": 102621, "targetAreaPath": "Brands and Commercial Excellence\\GDT\\DXP\\ACSF (DXP)" },
-    { "id": 104142, "targetAreaPath": "Brands and Commercial Excellence\\GDT\\Commerce" }
+    { "id": 84183 },
+    { "id": 91960 },
+    { "id": 93627 },
+    { "id": 102621 },
+    { "id": 104142 }
   ]
 }
