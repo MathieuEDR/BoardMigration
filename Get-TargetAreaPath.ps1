@@ -31,7 +31,13 @@ $map = Import-AreaMapping $MappingPath
 
 if ($CsvPath) {
     $rows = @(Import-Csv $CsvPath)
-    if (-not ($rows[0].PSObject.Properties.Name -contains 'iterationPath')) { throw "CSV needs an 'iterationPath' column." }
+    # The Azure DevOps "Export to CSV" header is "Iteration Path": accept it as well.
+    $rows = @($rows | ForEach-Object {
+        if (-not ($_.PSObject.Properties.Name -contains 'iterationPath') -and ($_.PSObject.Properties.Name -contains 'Iteration Path')) {
+            $_ | Add-Member -NotePropertyName iterationPath -NotePropertyValue $_.'Iteration Path' -PassThru
+        } else { $_ }
+    })
+    if (-not ($rows[0].PSObject.Properties.Name -contains 'iterationPath')) { throw "CSV needs an 'iterationPath' (or 'Iteration Path') column." }
 }
 elseif ($IterationPath) {
     $rows = @($IterationPath | ForEach-Object { [pscustomobject]@{ iterationPath = $_ } })
