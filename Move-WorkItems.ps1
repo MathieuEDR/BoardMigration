@@ -52,7 +52,7 @@ function Use-OutputLock([scriptblock]$Action) {
 
 function Write-Log($id, $operation, $before, $after, $result, $err = '') {
     $row = @(
-        (Get-Date).ToUniversalTime().ToString('s') + 'Z', $id, $operation,
+        ((Get-Date).ToUniversalTime().ToString('s') + 'Z'), $id, $operation,
         $(if ($Execute) { 'execute' } else { 'dry-run' }), $before, $after, $result, $err
     ) | ForEach-Object { '"' + ([string]$_ -replace '"', '""') + '"' }
     Use-OutputLock {
